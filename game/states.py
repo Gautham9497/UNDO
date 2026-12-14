@@ -12,7 +12,7 @@ from game import settings as S
 from game import audio
 from game import ui
 from game.fx import FX
-from game.input import Input
+from game.input import Input, CHEAT
 from game.level import Level
 from game.levels_data import LEVELS
 from game.render import Assets, Renderer
@@ -60,6 +60,12 @@ class Game:
         self.perf = False
         self.acc = 0.0
 
+        # cheat-code prompt state
+        self.cheat_open = False
+        self.cheat_buffer = ""
+        self.cheat_msg = ""
+        self.cheat_msg_t = 0.0
+
         # cached overlay / scaling surfaces (avoid per-frame allocation)
         self._scaled = None
         self._scaled_size = None
@@ -101,6 +107,21 @@ class Game:
             self.muted = audio.toggle_mute()
         if inp.fullscreen():
             self.toggle_fullscreen()
+
+        if self.cheat_msg_t > 0:
+            self.cheat_msg_t = max(0.0, self.cheat_msg_t - dt)
+
+        # cheat-code prompt (available on the title and level-select screens):
+        # press "." and type "unlock" then Enter to unlock every level.
+        if self.state in (STATE_TITLE, STATE_LEVELSELECT):
+            if self.cheat_open:
+                self._update_cheat()
+                return
+            if inp.was_pressed(CHEAT):
+                self.cheat_open = True
+                self.cheat_buffer = ""
+                audio.play("ui")
+                return
 
         if self.state == STATE_TITLE:
             if inp.menu_confirm():
@@ -200,6 +221,36 @@ class Game:
             elif self.pause_selected == 3:
                 self.state = STATE_TITLE
 
+    # ------------------------------------------------------------ cheat codes
+    def _update_cheat(self):
+        inp = self.input
+        if inp.was_pressed(pygame.K_ESCAPE):
+            self.cheat_open = False
+            self.cheat_buffer = ""
+            audio.play("ui_back")
+            return
+        for ch in inp.typed:
+            if ch.isprintable() and len(self.cheat_buffer) < 24:
+                self.cheat_buffer += ch
+        if inp.was_pressed(pygame.K_BACKSPACE):
+            self.cheat_buffer = self.cheat_buffer[:-1]
+        if inp.was_pressed(pygame.K_RETURN):
+            self._submit_cheat()
+
+    def _submit_cheat(self):
+        code = self.cheat_buffer.strip().lower()
+        self.cheat_open = False
+        self.cheat_buffer = ""
+        if code == "unlock":
+            self.unlocked = len(LEVELS) - 1
+            self.cheat_msg = "ALL LEVELS UNLOCKED"
+            self.cheat_msg_t = 3.0
+            audio.play("complete")
+        else:
+            self.cheat_msg = "INVALID CODE"
+            self.cheat_msg_t = 1.6
+            audio.play("ui_back")
+
     # ------------------------------------------------------------ transitions
     def start_level(self, index):
         self.current_level_index = index
@@ -229,8 +280,12 @@ class Game:
             if self.state == STATE_TITLE:
                 self._draw_title_mascots(ui_canvas)
                 ui.draw_title(ui_canvas, self.font, self.t)
+                ui.draw_cheat(ui_canvas, self.font, self.cheat_open, self.cheat_buffer,
+                              self.cheat_msg, self.cheat_msg_t, self.t)
             elif self.state == STATE_LEVELSELECT:
                 ui.draw_level_select(ui_canvas, self.font, LEVELS, self.unlocked, self.selected, self.t)
+                ui.draw_cheat(ui_canvas, self.font, self.cheat_open, self.cheat_buffer,
+                              self.cheat_msg, self.cheat_msg_t, self.t)
             else:
                 ui.draw_credits(ui_canvas, self.font, self.t, self.credits_scroll)
         else:

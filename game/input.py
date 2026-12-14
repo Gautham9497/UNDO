@@ -24,6 +24,7 @@ REWIND = pygame.K_r
 PAUSE = pygame.K_ESCAPE
 MUTE = pygame.K_m
 RESTART = pygame.K_t
+CHEAT = pygame.K_PERIOD
 PERF = pygame.K_F1
 DEBUG = pygame.K_F3
 HITBOX = pygame.K_F4
@@ -48,15 +49,20 @@ class Input:
         self.down = set()
         self.pressed = set()
         self.released = set()
+        self.typed = ""
 
     def update(self, events):
         self.pressed.clear()
         self.released.clear()
+        self.typed = ""
         for e in events:
             if e.type == pygame.KEYDOWN:
                 if e.key not in self.down:
                     self.pressed.add(e.key)
                 self.down.add(e.key)
+                ch = getattr(e, "unicode", "")
+                if ch and len(ch) == 1 and ord(ch) >= 32:
+                    self.typed += ch
             elif e.type == pygame.KEYUP:
                 self.down.discard(e.key)
                 self.released.add(e.key)

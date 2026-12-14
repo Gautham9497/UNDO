@@ -43,6 +43,9 @@ assets, no numpy, no threads: every sprite and sound is generated in code.
 
 *(Space belongs to Player 1.)*
 
+**Cheat code:** on the title or level-select screen press `.` (period), type
+`unlock` and hit `Enter` to unlock every level. `Esc` cancels the prompt.
+
 ---
 
 ## The core mechanic

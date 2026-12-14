@@ -186,6 +186,8 @@ def draw_title(canvas, font, t, alpha=255):
               S.MAGENTA, align="center")
     font.text(canvas, "Here, you make it on purpose - then let your past self hold the door.",
               CX, 348, S.FONT_SMALL, (200, 210, 230), align="center")
+    font.text(canvas, "press  .  to enter a cheat code", CX, H - 26, S.FONT_SMALL,
+              (100, 110, 135), align="center")
 
 
 def draw_level_select(canvas, font, levels, unlocked, selected, t):
@@ -212,6 +214,8 @@ def draw_level_select(canvas, font, levels, unlocked, selected, t):
         y += 34
     font.text(canvas, "UP/DOWN choose   |   ENTER play", CX, H - 50, S.FONT_SMALL,
               (150, 160, 185), align="center")
+    font.text(canvas, "press  .  for cheat code", W - 16, H - 24, S.FONT_SMALL,
+              (100, 110, 135), align="right")
 
 
 def draw_pause(canvas, font, selected, t):
@@ -271,6 +275,27 @@ def draw_credits(canvas, font, t, scroll):
     if y < -20:
         font.text(canvas, "ENTER  to  return  to  title", cx, H - 40, S.FONT_SMALL,
                   (210, 225, 255), align="center")
+
+
+# ---------------------------------------------------------------------------
+# cheat-code prompt + feedback message
+# ---------------------------------------------------------------------------
+def draw_cheat(canvas, font, open_, buffer, msg, msg_t, t):
+    if msg_t > 0 and msg:
+        col = S.GREEN if msg.startswith("ALL") else S.RED
+        _glow_text(font, canvas, msg, CX, 394, S.FONT_MED, col, glow=0.45)
+    if not open_:
+        return
+    x, y, w, h = CX - 240, 412, 480, 72
+    panel = pygame.Surface((int(w * K), int(h * K)), pygame.SRCALPHA)
+    panel.fill((6, 9, 20, 225))
+    canvas.blit(panel, (int(x * K), int(y * K)))
+    _rect(canvas, S.CYAN, (x, y, w, h), 1)
+    font.text(canvas, "ENTER CHEAT CODE:", x + 16, y + 7, S.FONT_SMALL, S.CYAN)
+    cursor = "_" if (int(t * 3) % 2 == 0) else " "
+    font.text(canvas, buffer + cursor, x + 16, y + 26, S.FONT_MED, S.WHITE)
+    font.text(canvas, "type code, ENTER confirms, Esc cancels", x + w - 14, y + h - 22,
+              S.FONT_SMALL, (130, 140, 165), align="right")
 
 
 # ---------------------------------------------------------------------------
