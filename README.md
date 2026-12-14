@@ -83,15 +83,21 @@ pygbag --template index.tmpl .
 pygbag --template index.tmpl --build .
 ```
 
-`pygbag --template index.tmpl --build .` creates a `build/web` folder. To
-publish to **GitHub Pages**:
+`pygbag --template index.tmpl --build .` creates a `build/web` folder (the
+`pygbag.ini` file keeps `docs/`, `build/` and notes out of the packed archive).
+To publish to **GitHub Pages**:
 
 1. Push your repository to GitHub.
 2. In the repo: **Settings → Pages → Source → Deploy from a branch**, pick the
-   `main` branch and the `/build/web` folder (or use a GitHub Action that runs
-   `pygbag --template index.tmpl --build .` and uploads `build/web`).
+   `main` branch and the `/docs` folder (or use a GitHub Action that runs
+   `pygbag --template index.tmpl --build .`, copies `build/web` to `docs/` and
+   commits it).
 3. Open `https://<user>.github.io/<repo>/` and the game starts on the title
    screen.
+
+The published build lives in `docs/` (currently
+`https://gautham9497.github.io/UNDO/`). After changing the game, rebuild with
+the command above and copy `build/web/*` into `docs/`.
 
 > Notes for the web build:
 > - Keyboard input is event-driven (not `pygame.key.get_pressed()`), so it
