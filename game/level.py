@@ -137,9 +137,11 @@ class Level:
         if kind == "crate":
             return (x, ty * S.TILE, 16, 16)
         if kind == "laser_v":
-            return (x + 7, ty * S.TILE, 2, 32)
+            h = spec.get("th", 6) * S.TILE
+            return (x + 7, foot - h, 2, h)
         if kind == "laser_h":
-            return (x, ty * S.TILE + 7, 32, 2)
+            w = spec.get("th", 6) * S.TILE
+            return (x, ty * S.TILE + 7, w, 2)
         if kind == "checkpoint":
             return (x, foot - 16, 16, 16)
         if kind == "exit":

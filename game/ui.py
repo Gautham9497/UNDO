@@ -163,21 +163,29 @@ def draw_title(canvas, font, t, alpha=255):
               CX, 348, S.FONT_SMALL, (200, 210, 230), align="center")
 
 
-def draw_level_select(canvas, font, unlocked, selected, t):
-    _menu_panel(canvas, font, "SELECT  LEVEL", CX, 90)
-    names = [("1", "The Beginning"), ("2", "Broken Time"), ("3", "Paradox")]
-    for i, (num, name) in enumerate(names):
-        y = 200 + i * 80
+def draw_level_select(canvas, font, levels, unlocked, selected, t):
+    _menu_panel(canvas, font, "SELECT  LEVEL", CX, 70)
+    y = 132
+    last_chapter = None
+    for i, lv in enumerate(levels):
+        chapter = lv.get("chapter", 1)
+        if chapter != last_chapter:
+            last_chapter = chapter
+            font.text(canvas, f"CHAPTER {chapter}", CX, y, S.FONT_SMALL, S.AMBER, align="center")
+            y += 26
         lock = i > unlocked
         if i == selected:
-            _glow_text(font, canvas, ">", 240, y, S.FONT_BIG, S.CYAN)
+            _glow_text(font, canvas, ">", 250, y, S.FONT_MED, S.CYAN)
+        num = i + 1
+        name = lv["name"]
         if lock:
             font.text(canvas, f"{num}.  {name}   [LOCKED]", CX, y, S.FONT_MED,
                       (90, 98, 120), align="center")
         else:
             col = S.WHITE if i == selected else (160, 170, 195)
             _glow_text(font, canvas, f"{num}.  {name}", CX, y, S.FONT_MED, col, glow=0.3)
-    font.text(canvas, "UP/DOWN choose   |   ENTER play", CX, 480, S.FONT_SMALL,
+        y += 34
+    font.text(canvas, "UP/DOWN choose   |   ENTER play", CX, H - 50, S.FONT_SMALL,
               (150, 160, 185), align="center")
 
 
@@ -220,8 +228,8 @@ def draw_credits(canvas, font, t, scroll):
         ("Light floods the ruined lab.", S.FONT_MED, (200, 210, 230)),
         ("Two strangers step out together.", S.FONT_MED, (200, 210, 230)),
         ("", S.FONT_SMALL, S.WHITE),
-        ("A game by the TIMEBOUND team", S.FONT_MED, S.AMBER),
-        ("Made in 48 hours for the 'Undo Something' jam", S.FONT_SMALL, (160, 170, 195)),
+        ("A game by Burgundies", S.FONT_MED, S.AMBER),
+        ("Made for The 12 AM Club", S.FONT_SMALL, (160, 170, 195)),
         ("", S.FONT_SMALL, S.WHITE),
         ("Pygame-CE  |  Pygbag  |  no assets, all code", S.FONT_SMALL, (160, 170, 195)),
         ("", S.FONT_SMALL, S.WHITE),

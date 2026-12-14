@@ -1,7 +1,10 @@
 """Keyboard input abstraction.
 
 Tracks raw key state with edge detection (pressed this frame / released this
-frame) so gameplay code never has to inspect Pygame events directly.
+frame) purely from KEYDOWN/KEYUP events.  This is important for Pygbag (the
+web build): ``pygame.key.get_pressed()`` polling is unreliable in the browser,
+whereas SDL keyboard *events* are always delivered.  So the held-key state is
+derived from events instead of being polled.
 """
 
 import pygame
@@ -35,9 +38,14 @@ MENU_RIGHT = pygame.K_RIGHT
 
 
 class Input:
-    """Collects key state each frame."""
+    """Collects key state each frame.
+
+    ``down`` is the set of keys currently held (event-derived), ``pressed`` are
+    the keys that went down this frame and ``released`` the ones that went up.
+    """
 
     def __init__(self):
+        self.down = set()
         self.pressed = set()
         self.released = set()
 
@@ -46,8 +54,11 @@ class Input:
         self.released.clear()
         for e in events:
             if e.type == pygame.KEYDOWN:
-                self.pressed.add(e.key)
+                if e.key not in self.down:
+                    self.pressed.add(e.key)
+                self.down.add(e.key)
             elif e.type == pygame.KEYUP:
+                self.down.discard(e.key)
                 self.released.add(e.key)
 
     def clear_edges(self):
@@ -55,8 +66,10 @@ class Input:
         self.pressed.clear()
         self.released.clear()
 
-    def down(self, key):
-        return pygame.key.get_pressed()[key]
+    def is_down(self, key):
+        if isinstance(key, tuple):
+            return any(k in self.down for k in key)
+        return key in self.down
 
     def was_pressed(self, key):
         if isinstance(key, tuple):
@@ -65,20 +78,20 @@ class Input:
 
     # --- player axes --------------------------------------------------------
     def p1_axis(self):
-        left = self.down(P1_LEFT)
-        right = self.down(P1_RIGHT)
+        left = self.is_down(P1_LEFT)
+        right = self.is_down(P1_RIGHT)
         return (1 if right else 0) - (1 if left else 0)
 
     def p2_axis(self):
-        left = self.down(P2_LEFT)
-        right = self.down(P2_RIGHT)
+        left = self.is_down(P2_LEFT)
+        right = self.is_down(P2_RIGHT)
         return (1 if right else 0) - (1 if left else 0)
 
     def p1_jump(self):
-        return self.down(P1_JUMP)
+        return self.is_down(P1_JUMP)
 
     def p2_jump(self):
-        return self.down(P2_JUMP)
+        return self.is_down(P2_JUMP)
 
     def p1_jump_pressed(self):
         return self.was_pressed(P1_JUMP)

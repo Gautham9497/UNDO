@@ -71,25 +71,36 @@ python main.py
 
 ## Build for the web (Pygbag)
 
+The repo ships a custom `index.tmpl` that fixes two browser issues: it keeps
+the game's 16:9 aspect ratio (letterboxed instead of stretched) and it starts
+immediately without requiring a click-to-start for audio.
+
 ```bash
 # local web test (serves at http://localhost:8000)
-pygbag .
+pygbag --template index.tmpl .
 
 # build a deployable folder
-pygbag --build .
+pygbag --template index.tmpl --build .
 ```
 
-`pygbag --build .` creates a `build/web` folder. To publish to **GitHub Pages**:
+`pygbag --template index.tmpl --build .` creates a `build/web` folder. To
+publish to **GitHub Pages**:
 
 1. Push your repository to GitHub.
 2. In the repo: **Settings → Pages → Source → Deploy from a branch**, pick the
    `main` branch and the `/build/web` folder (or use a GitHub Action that runs
-   `pygbag --build .` and uploads `build/web`).
+   `pygbag --template index.tmpl --build .` and uploads `build/web`).
 3. Open `https://<user>.github.io/<repo>/` and the game starts on the title
    screen.
 
-> Note: the first browser click may be needed before audio plays (browser
-> autoplay policy). The game fully works with audio muted.
+> Notes for the web build:
+> - Keyboard input is event-driven (not `pygame.key.get_pressed()`), so it
+>   works reliably in the browser. Click the game once if a key ever seems
+>   stuck after switching tabs.
+> - Audio stays silent until the first click/tap (browser autoplay policy);
+>   press `M` to mute/unmute. The game fully works with audio muted.
+> - Use `--width` / `--height` to change the framebuffer size if you want a
+>   different default (e.g. `--width 1280 --height 720`).
 
 ---
 
@@ -97,6 +108,7 @@ pygbag --build .
 
 ```
 main.py                  async entry point (pygbag-compatible)
+index.tmpl               custom Pygbag template (16:9 letterbox, instant start)
 game/
   settings.py            all constants + palette
   input.py               keyboard bindings + edge detection
@@ -115,6 +127,8 @@ game/
 
 ## Level solutions (intended)
 
+**Chapter 1**
+
 - **Level 1 — The Beginning**: toggle the lever to open the latched door, have
   one player hold the pressure plate, then rewind so the echo keeps holding it
   while both players reach the exit.
@@ -124,3 +138,15 @@ game/
 - **Level 3 — Paradox**: hold the plate to power the moving platform, ride it
   across, step on the second plate to open the timed door, then rewind so your
   echoes run the whole circuit while both players ride across to the exit.
+
+**Chapter 2**
+
+- **Level 4 — The Long Hall**: three gates (a laser and two held doors) in one
+  corridor. Rewind twice to stack four echoes: three hold the gates, two walk
+  through.
+- **Level 5 — Split Second**: a laser, a gated moving platform across a wide
+  pit, and a 3-second timed door. Rewind twice so echoes power the ride while
+  you race the clock.
+- **Level 6 — Echoes of Echoes**: the finale — laser, held door, gated platform
+  and a timed door all chained together. Four gates need four echoes: rewind
+  twice and let the past run the whole circuit.

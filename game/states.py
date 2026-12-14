@@ -71,6 +71,9 @@ class Game:
             if e.type == pygame.VIDEORESIZE and not self.fullscreen:
                 self.windowed_size = (e.w, e.h)
                 self.win_w, self.win_h = e.w, e.h
+            if e.type in (pygame.WINDOWFOCUSLOST, pygame.WINDOWLEAVE):
+                # avoid stuck keys when focus leaves the window
+                self.input.down.clear()
         return False
 
     # -------------------------------------------------------------- updates
@@ -212,7 +215,7 @@ class Game:
                 self._draw_title_mascots(ui_canvas)
                 ui.draw_title(ui_canvas, self.font, self.t)
             elif self.state == STATE_LEVELSELECT:
-                ui.draw_level_select(ui_canvas, self.font, self.unlocked, self.selected, self.t)
+                ui.draw_level_select(ui_canvas, self.font, LEVELS, self.unlocked, self.selected, self.t)
             else:
                 ui.draw_credits(ui_canvas, self.font, self.t, self.credits_scroll)
         else:
@@ -226,6 +229,9 @@ class Game:
                 ui_canvas.blit(shade, (0, 0))
                 ui.draw_pause(ui_canvas, self.font, self.pause_selected, self.t)
             elif self.state == STATE_WIN:
+                shade = pygame.Surface((S.UI_W, S.UI_H), pygame.SRCALPHA)
+                shade.fill((6, 9, 20, 175))
+                ui_canvas.blit(shade, (0, 0))
                 ui.draw_win(ui_canvas, self.font, self.level.name, self.total_time,
                             self.total_rewinds, self.is_final, self.t)
             if self.debug:
