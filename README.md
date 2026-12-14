@@ -71,8 +71,9 @@ python main.py
 
 ## Build for the web (Pygbag)
 
-The repo ships a custom `index.tmpl` that fixes two browser issues: it keeps
-the game's 16:9 aspect ratio (letterboxed instead of stretched) and it starts
+The repo ships a custom `index.tmpl` that fixes browser presentation: the
+canvas is always a centered **16:9 box fitted to the viewport** (no stretching,
+no grey page gutters), it renders natively at **1920x1080**, and it starts
 immediately without requiring a click-to-start for audio.
 
 ```bash
@@ -80,7 +81,7 @@ immediately without requiring a click-to-start for audio.
 pygbag --template index.tmpl .
 
 # build a deployable folder
-pygbag --template index.tmpl --build .
+pygbag --template index.tmpl --title TIMEBOUND --build .
 ```
 
 `pygbag --template index.tmpl --build .` creates a `build/web` folder (the
@@ -100,13 +101,17 @@ The published build lives in `docs/` (currently
 the command above and copy `build/web/*` into `docs/`.
 
 > Notes for the web build:
+> - The browser canvas renders at 1920x1080 and is CSS-fitted to a 16:9 box
+>   filling the viewport; the desktop window opens at 1280x720 (resizable,
+>   letterboxed, F11 toggles fullscreen).
+> - Rendering: the pixel-art world is drawn at 480x270 and integer-scaled 4x to
+>   a 1920x1080 UI canvas where text, HUD and menus are laid out in 960x540
+>   design pixels.
 > - Keyboard input is event-driven (not `pygame.key.get_pressed()`), so it
 >   works reliably in the browser. Click the game once if a key ever seems
 >   stuck after switching tabs.
 > - Audio stays silent until the first click/tap (browser autoplay policy);
 >   press `M` to mute/unmute. The game fully works with audio muted.
-> - Use `--width` / `--height` to change the framebuffer size if you want a
->   different default (e.g. `--width 1280 --height 720`).
 
 ---
 

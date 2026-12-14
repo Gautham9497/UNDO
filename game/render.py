@@ -119,26 +119,31 @@ class Assets:
         return s
 
     def _build_hazard(self):
-        # sparking floor (solid) — 2 frames of animated warning stripes
+        # sparking floor (solid) — animated RED warning stripes
         for f in range(2):
             s = pygame.Surface((S.TILE, S.TILE))
-            s.fill(S.STEEL_DARK)
+            s.fill((46, 14, 20))
             for x in range(-S.TILE, S.TILE * 2, 8):
                 shift = (x + f * 4) % (S.TILE * 2)
                 pts = [(shift - 4, S.TILE), (shift, 0), (shift + 4, 0), (shift, S.TILE)]
-                pygame.draw.polygon(s, S.AMBER, pts)
-            pygame.draw.rect(s, S.STEEL, (0, S.TILE - 1, S.TILE, 1))
+                pygame.draw.polygon(s, S.RED, pts)
+            pygame.draw.rect(s, (255, 140, 150), (0, 0, S.TILE, 1))
+            pygame.draw.rect(s, (110, 24, 34), (0, S.TILE - 1, S.TILE, 1))
             self.hazard_frames.append(s)
-        # acid (non-solid) — 2 frames of wavy surface
+        # acid (non-solid) — 2 frames of wavy RED surface
         for f in range(2):
             s = pygame.Surface((S.TILE, S.TILE), pygame.SRCALPHA)
             for y in range(S.TILE):
-                a = int(60 + 30 * (y / S.TILE))
-                col = (40, 160, 90 + int(40 * (1 - y / S.TILE)))
-                pygame.draw.line(s, (*col, a), (0, y), (S.TILE, y))
+                t = y / (S.TILE - 1)
+                col = (int(150 + 70 * t), int(28 + 26 * t), int(40 + 30 * t))
+                pygame.draw.line(s, (*col, 232), (0, y), (S.TILE, y))
+            # top surface highlight and bubbles
+            pygame.draw.rect(s, (255, 170, 170, 235), (0, 0, S.TILE, 1))
             for x in range(0, S.TILE, 8):
                 off = f * 2
-                pygame.draw.rect(s, (150, 255, 170, 120), (x + off, 2, 4, 2))
+                pygame.draw.rect(s, (255, 130, 135, 200), (x + off, 2, 5, 2))
+                pygame.draw.rect(s, (255, 200, 200, 170), (x + 4 - off, 7, 3, 2))
+                pygame.draw.rect(s, (120, 18, 30, 190), (x + 2 + off, 12, 4, 2))
             self.acid_frames.append(s)
 
     # ----------------------------------------------------------- characters
@@ -409,6 +414,11 @@ class Renderer:
     def __init__(self, assets, font):
         self.a = assets
         self.font = font
+        self._dark_overlay = pygame.Surface((S.CANVAS_W, S.CANVAS_H), pygame.SRCALPHA)
+        self._dark_overlay.fill((8, 12, 24, S.AMBIENT_DARK_ALPHA))
+        self._scan_boost = pygame.Surface((S.CANVAS_W, S.CANVAS_H), pygame.SRCALPHA)
+        for y in range(0, S.CANVAS_H, 2):
+            pygame.draw.line(self._scan_boost, (0, 0, 0, 90), (0, y), (S.CANVAS_W, y))
 
     # ------------------------------------------------------------- helpers
     def _tile_neighbors(self, level, tx, ty):
@@ -501,13 +511,15 @@ class Renderer:
                 y0 = S.LEVEL_TOP + obj.y + obj.h / 2
                 x1 = door.x + door.w / 2
                 y1 = S.LEVEL_TOP + door.y + door.h / 2
-                self._wire(canvas, x0, y0, x1, y1, obj.color, int(door.anim * 200))
+                # always faintly visible; brighter while the door is open
+                alpha = 120 + int(door.anim * 135)
+                self._wire(canvas, x0, y0, x1, y1, obj.color, alpha)
         for plat in level.platforms:
             if plat.gate and level.by_id.get(plat.gate):
                 obj = level.by_id[plat.gate]
                 self._wire(canvas, obj.x + obj.w / 2, S.LEVEL_TOP + obj.y + obj.h / 2,
                            plat.x + plat.w / 2, S.LEVEL_TOP + plat.y + plat.h / 2,
-                           plat.color, 140)
+                           plat.color, 150)
 
     def _wire(self, canvas, x0, y0, x1, y1, color, alpha):
         # dotted glowing wire
@@ -672,10 +684,8 @@ class Renderer:
 
     # ---------------------------------------------------------------- lights
     def apply_lighting(self, canvas, level, t):
-        # dark ambient overlay
-        dark = pygame.Surface((S.CANVAS_W, S.CANVAS_H), pygame.SRCALPHA)
-        dark.fill((8, 12, 24, S.AMBIENT_DARK_ALPHA))
-        canvas.blit(dark, (0, 0))
+        # dark ambient overlay (cached surface)
+        canvas.blit(self._dark_overlay, (0, 0))
 
         # additive light sources
         lights = []
@@ -686,12 +696,15 @@ class Renderer:
             lights.append((g.x + g.w / 2, S.LEVEL_TOP + g.y + g.h / 2,
                            S.PLAYER_COLORS[g.player], 40))
         for obj in level.objects:
-            if obj.kind == "plate" and obj.pressed:
-                lights.append((obj.x + obj.w / 2, S.LEVEL_TOP + obj.y, obj.color, 60))
-            elif obj.kind == "lever" and obj.on:
-                lights.append((obj.x + obj.w / 2, S.LEVEL_TOP + obj.y + 4, obj.color, 50))
-            elif obj.kind == "door" and obj.open:
-                lights.append((obj.x + obj.w / 2, S.LEVEL_TOP + obj.y + obj.h / 2, S.GREEN, 60))
+            if obj.kind == "plate":
+                lights.append((obj.x + obj.w / 2, S.LEVEL_TOP + obj.y, obj.color,
+                               60 if obj.pressed else 30))
+            elif obj.kind == "lever":
+                lights.append((obj.x + obj.w / 2, S.LEVEL_TOP + obj.y + 4, obj.color,
+                               50 if obj.on else 30))
+            elif obj.kind == "door":
+                lights.append((obj.x + obj.w / 2, S.LEVEL_TOP + obj.y + obj.h / 2,
+                               S.GREEN if obj.open else obj.color, 60 if obj.open else 30))
             elif obj.kind == "platform":
                 lights.append((obj.x + obj.w / 2, S.LEVEL_TOP + obj.y + 8, S.CYAN, 40))
             elif obj.kind == "laser" and obj.active:
@@ -706,6 +719,10 @@ class Renderer:
             for tx in range(S.LEVEL_W_TILES):
                 if level.decor[ty][tx] == "v":
                     lights.append((tx * S.TILE + 8, S.LEVEL_TOP + ty * S.TILE + 8, (160, 190, 255), 30))
+
+        # red glow over hazards (kill blocks)
+        for r in level.hazard_rects:
+            lights.append((r.x + r.w / 2, S.LEVEL_TOP + r.y + r.h / 2, S.RED, 40))
 
         for (x, y, col, size) in lights:
             if size <= 45:
@@ -741,10 +758,8 @@ class Renderer:
         # scanlines
         canvas.blit(self.a.scanlines, (0, 0))
         if scanline_boost > 0:
-            boost = pygame.Surface((S.CANVAS_W, S.CANVAS_H), pygame.SRCALPHA)
-            for y in range(0, S.CANVAS_H, 2):
-                pygame.draw.line(boost, (0, 0, 0, int(90 * scanline_boost)), (0, y), (S.CANVAS_W, y))
-            canvas.blit(boost, (0, 0))
+            self._scan_boost.set_alpha(int(255 * scanline_boost))
+            canvas.blit(self._scan_boost, (0, 0))
         # rewind glitch
         if rewind_t > 0:
             fxmod.rewind_fx(canvas, rewind_t)

@@ -60,7 +60,22 @@ class Game:
         self.perf = False
         self.acc = 0.0
 
+        # cached overlay / scaling surfaces (avoid per-frame allocation)
+        self._scaled = None
+        self._scaled_size = None
+        self._pause_shade = self._make_shade((5, 7, 16, 120), (S.UI_W, S.UI_H))
+        self._win_shade = self._make_shade((6, 9, 20, 175), (S.UI_W, S.UI_H))
+        self._menu_shade = self._make_shade((6, 9, 20, 150), (S.CANVAS_W, S.CANVAS_H))
+        self._flash = pygame.Surface((S.UI_W, S.UI_H), pygame.SRCALPHA)
+        self._flash.fill((255, 255, 255, 255))
+
         audio.start_hum()
+
+    @staticmethod
+    def _make_shade(rgba, size):
+        s = pygame.Surface(size, pygame.SRCALPHA)
+        s.fill(rgba)
+        return s
 
     # --------------------------------------------------------------- events
     def handle_events(self, events):
@@ -224,14 +239,10 @@ class Game:
             pygame.transform.scale(world, (S.UI_W, S.UI_H), ui_canvas)
             ui.draw_hud(ui_canvas, self.font, self, self.level, self.t)
             if self.state == STATE_PAUSED:
-                shade = pygame.Surface((S.UI_W, S.UI_H), pygame.SRCALPHA)
-                shade.fill((5, 7, 16, 120))
-                ui_canvas.blit(shade, (0, 0))
+                ui_canvas.blit(self._pause_shade, (0, 0))
                 ui.draw_pause(ui_canvas, self.font, self.pause_selected, self.t)
             elif self.state == STATE_WIN:
-                shade = pygame.Surface((S.UI_W, S.UI_H), pygame.SRCALPHA)
-                shade.fill((6, 9, 20, 175))
-                ui_canvas.blit(shade, (0, 0))
+                ui_canvas.blit(self._win_shade, (0, 0))
                 ui.draw_win(ui_canvas, self.font, self.level.name, self.total_time,
                             self.total_rewinds, self.is_final, self.t)
             if self.debug:
@@ -241,9 +252,7 @@ class Game:
 
     def _render_menu_bg(self, canvas):
         self.renderer.draw_background(canvas, self.t, S.BG_MID)
-        shade = pygame.Surface((S.CANVAS_W, S.CANVAS_H), pygame.SRCALPHA)
-        shade.fill((6, 9, 20, 150))
-        canvas.blit(shade, (0, 0))
+        canvas.blit(self._menu_shade, (0, 0))
         self.renderer.apply_post(canvas, self.t, 0.0, 0.0)
 
     def _draw_title_mascots(self, canvas):
@@ -251,15 +260,18 @@ class Game:
         spr2 = self.assets.chars.get(("p2", "idle", 0, -1))
         g1 = self.assets.chars.get(("g1", "idle", 0, 1))
         g2 = self.assets.chars.get(("g2", "idle", 0, -1))
-        cx = S.UI_W // 2
+        # mascots are placed in 960x540 design space, drawn at native UI scale
+        k = S.UI_K
+        cx = S.UI_DESIGN_W // 2
+        size = (int(32 * k), int(48 * k))
         if spr1:
-            canvas.blit(pygame.transform.scale(spr1, (32, 48)), (cx - 160, 405))
+            canvas.blit(pygame.transform.scale(spr1, size), (int((cx - 160) * k), int(405 * k)))
         if spr2:
-            canvas.blit(pygame.transform.scale(spr2, (32, 48)), (cx + 128, 405))
+            canvas.blit(pygame.transform.scale(spr2, size), (int((cx + 128) * k), int(405 * k)))
         if g1:
-            canvas.blit(pygame.transform.scale(g1, (32, 48)), (cx - 240, 425))
+            canvas.blit(pygame.transform.scale(g1, size), (int((cx - 240) * k), int(425 * k)))
         if g2:
-            canvas.blit(pygame.transform.scale(g2, (32, 48)), (cx + 208, 425))
+            canvas.blit(pygame.transform.scale(g2, size), (int((cx + 208) * k), int(425 * k)))
 
     def _render_world(self, canvas):
         level = self.level
@@ -267,12 +279,14 @@ class Game:
         accent = level.defn.get("accent", S.BG_MID)
         self.renderer.draw_background(canvas, t, accent)
         self.renderer.draw_tiles(canvas, level, t)
-        self.renderer.draw_wires(canvas, level)
         self.renderer.draw_objects(canvas, level, t)
+        self.renderer.apply_lighting(canvas, level, t)
+        # readable layer: link wires, characters and particles stay crisp on
+        # top of the dimmed scene so they always pop against the dark lab
+        self.renderer.draw_wires(canvas, level)
         self.renderer.draw_ghosts(canvas, level, t)
         self.renderer.draw_players(canvas, level, t)
         self.renderer.draw_particles(canvas, self.fx)
-        self.renderer.apply_lighting(canvas, level, t)
         rewind_t = level.rewind_progress if level.state == "rewind" else 0.0
         scanline_boost = 1.0 if level.state == "rewind" else 0.0
         self.renderer.apply_post(canvas, t, rewind_t, scanline_boost)
@@ -280,15 +294,28 @@ class Game:
     def _present(self, canvas):
         # global white flash (rewind reset / level complete)
         if self.fx.camera.flash_alpha > 0.01:
-            fl = pygame.Surface((S.UI_W, S.UI_H), pygame.SRCALPHA)
-            fl.fill((255, 255, 255, int(self.fx.camera.flash_alpha * 255)))
-            canvas.blit(fl, (0, 0))
+            self._flash.set_alpha(int(self.fx.camera.flash_alpha * 255))
+            canvas.blit(self._flash, (0, 0))
 
         w, h = self.window.get_size()
+        if (w, h) == (S.UI_W, S.UI_H):
+            # native resolution (browser canvas, fullscreen 1080p): 1:1 blit
+            self.window.blit(canvas, (0, 0))
+            pygame.display.flip()
+            return
+
         scale = min(w / S.UI_W, h / S.UI_H)
-        sw = max(1, int(S.UI_W * scale))
-        sh = max(1, int(S.UI_H * scale))
-        scaled = pygame.transform.scale(canvas, (sw, sh))
+        sw = max(1, int(round(S.UI_W * scale)))
+        sh = max(1, int(round(S.UI_H * scale)))
+        if self._scaled is None or self._scaled_size != (sw, sh):
+            self._scaled = pygame.Surface((sw, sh)).convert()
+            self._scaled_size = (sw, sh)
+        if sw <= S.UI_W and sh <= S.UI_H:
+            # downscale: smooth gives crisp, readable text at 720p etc.
+            pygame.transform.smoothscale(canvas, (sw, sh), self._scaled)
+        else:
+            # upscale (bigger fullscreen): keep pixel art sharp
+            pygame.transform.scale(canvas, (sw, sh), self._scaled)
         self.window.fill((0, 0, 0))
-        self.window.blit(scaled, ((w - sw) // 2, (h - sh) // 2))
+        self.window.blit(self._scaled, ((w - sw) // 2, (h - sh) // 2))
         pygame.display.flip()

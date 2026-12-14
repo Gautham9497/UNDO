@@ -6,6 +6,7 @@ every frame so the Pygbag event loop keeps running.
 """
 
 import asyncio
+import sys
 
 import pygame
 
@@ -17,7 +18,11 @@ async def main():
     pygame.mixer.pre_init(audio.SAMPLE_RATE, -16, 1, 512)
     pygame.init()
     pygame.display.set_caption("TIMEBOUND")
-    window = pygame.display.set_mode((S.DEFAULT_WIN_W, S.DEFAULT_WIN_H), pygame.RESIZABLE)
+    if sys.platform == "emscripten":
+        # browser: render natively at 1080p; the page scales the 16:9 canvas
+        window = pygame.display.set_mode((S.WEB_WIN_W, S.WEB_WIN_H))
+    else:
+        window = pygame.display.set_mode((S.DEFAULT_WIN_W, S.DEFAULT_WIN_H), pygame.RESIZABLE)
     audio.init()
 
     from game.states import Game

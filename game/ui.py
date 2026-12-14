@@ -1,8 +1,9 @@
 """UI: bitmap font cache, HUD and menu screens.
 
-Everything is drawn onto the native 960x540 UI canvas (the world is integer-
-scaled up from 480x270 first, so text stays crisp and readable).  Scaling to
-the window happens afterwards in states.py.
+The UI is laid out in a 960x540 "design pixel" space and rendered onto the
+native 1920x1080 UI canvas (the 480x270 pixel-art world is integer-scaled 4x
+first, so text stays crisp and readable at full HD).  Scaling to the window
+happens afterwards in states.py.
 """
 
 import math
@@ -11,10 +12,31 @@ import pygame
 
 from game import settings as S
 
-# UI canvas dimensions (native text resolution)
-W = S.UI_W
-H = S.UI_H
+# UI layout space (design pixels) and native scale factor
+W = S.UI_DESIGN_W          # 960 design px
+H = S.UI_DESIGN_H          # 540 design px
 CX = W // 2
+K = S.UI_K                 # design px -> native UI px
+D2 = S.UI_DESIGN_W // S.CANVAS_W   # world px -> design px (2)
+
+
+# ---------------------------------------------------------------------------
+# scaling draw helpers (all take design-space coordinates)
+# ---------------------------------------------------------------------------
+def _line(surf, color, x1, y1, x2, y2, width=1):
+    pygame.draw.line(surf, color, (int(x1 * K), int(y1 * K)), (int(x2 * K), int(y2 * K)),
+                     max(1, int(round(width * K))))
+
+
+def _rect(surf, color, rect, width=0):
+    x, y, w, h = rect
+    pygame.draw.rect(surf, color, (int(x * K), int(y * K), int(w * K), int(h * K)),
+                     int(round(width * K)) if width else 0)
+
+
+def _poly(surf, color, pts, width=0):
+    sp = [(int(x * K), int(y * K)) for x, y in pts]
+    pygame.draw.polygon(surf, color, sp, int(round(width * K)) if width else 0)
 
 
 # ---------------------------------------------------------------------------
@@ -33,32 +55,35 @@ class Font:
         return self._get(size).render(text, True, color)
 
     def text(self, surf, text, x, y, size, color, align="left", alpha=255):
-        img = self.render(text, size, color)
+        """Draw text at design coords (x, y) with a design-space font size."""
+        px_size = max(8, int(round(size * K)))
+        img = self.render(text, px_size, color)
         if alpha < 255:
             img.set_alpha(alpha)
         r = img.get_rect()
+        nx, ny = int(round(x * K)), int(round(y * K))
         if align == "center":
-            r.midtop = (x, y)
+            r.midtop = (nx, ny)
         elif align == "right":
-            r.topright = (x, y)
+            r.topright = (nx, ny)
         elif align == "midcenter":
-            r.center = (x, y)
+            r.center = (nx, ny)
         else:
-            r.topleft = (x, y)
+            r.topleft = (nx, ny)
         surf.blit(img, r)
         return r
 
 
 def _glow_text(font, surf, text, cx, cy, size, color, glow=0.6):
     dim = (int(color[0] * glow), int(color[1] * glow), int(color[2] * glow))
-    for ox, oy in ((-4, 0), (4, 0), (0, -4), (0, 4)):
+    for ox, oy in ((-2, 0), (2, 0), (0, -2), (0, 2)):
         font.text(surf, text, cx + ox, cy + oy, size, dim, align="midcenter")
     font.text(surf, text, cx, cy, size, color, align="midcenter")
 
 
 def _diamond(surf, cx, cy, r, color):
     pts = [(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)]
-    pygame.draw.polygon(surf, color, pts)
+    _poly(surf, color, pts)
 
 
 # ---------------------------------------------------------------------------
@@ -74,8 +99,8 @@ def draw_hud(canvas, font, game, level, t):
             _diamond(canvas, cx, cy, 12, S.CYAN)
             _diamond(canvas, cx, cy, 4, (230, 250, 255))
         else:
-            pygame.draw.polygon(canvas, (40, 46, 64),
-                                [(cx, cy - 12), (cx + 12, cy), (cx, cy + 12), (cx - 12, cy)], 1)
+            _poly(canvas, (40, 46, 64),
+                  [(cx, cy - 12), (cx + 12, cy), (cx, cy + 12), (cx - 12, cy)], 1)
     font.text(canvas, "ENERGY", 20, 50, S.FONT_SMALL, (150, 160, 185))
 
     # --- ghost slots (below energy) ----------------------------------------
@@ -90,8 +115,8 @@ def draw_hud(canvas, font, game, level, t):
                 _diamond(canvas, cx, cy, 10, col)
                 _diamond(canvas, cx, cy, 3, (240, 250, 255))
             else:
-                pygame.draw.polygon(canvas, (40, 46, 64),
-                                    [(cx, cy - 10), (cx + 10, cy), (cx, cy + 10), (cx - 10, cy)], 1)
+                _poly(canvas, (40, 46, 64),
+                      [(cx, cy - 10), (cx + 10, cy), (cx, cy + 10), (cx - 10, cy)], 1)
     font.text(canvas, "ECHOES", 20, 108, S.FONT_SMALL, (150, 160, 185))
 
     # --- loop timer bar (top-center) ---------------------------------------
@@ -109,8 +134,8 @@ def draw_hud(canvas, font, game, level, t):
             col = S.AMBER
         else:
             col = S.RED
-    pygame.draw.rect(canvas, (30, 36, 54), (bar_x - 2, bar_y - 2, bar_w + 4, 14))
-    pygame.draw.rect(canvas, col, (bar_x, bar_y, int(bar_w * frac), 10))
+    _rect(canvas, (30, 36, 54), (bar_x - 2, bar_y - 2, bar_w + 4, 14))
+    _rect(canvas, col, (bar_x, bar_y, int(bar_w * frac), 10))
     if level.state == "rewind":
         font.text(canvas, "REWIND", CX, bar_y + 18, S.FONT_SMALL, S.CYAN, align="center")
     else:
@@ -132,9 +157,9 @@ def draw_hud(canvas, font, game, level, t):
     if game.muted:
         font.text(canvas, "[M] MUTED", W - 16, 16, S.FONT_SMALL, S.RED, align="right")
 
-    # --- in-world tutorials (world coords scaled 2x) ------------------------
+    # --- in-world tutorials (world px -> design px) -------------------------
     for (x, y, txt, col) in level.defn.get("tutorials", []):
-        font.text(canvas, txt, x * S.UI_SCALE, (S.LEVEL_TOP + y) * S.UI_SCALE,
+        font.text(canvas, txt, x * D2, (S.LEVEL_TOP + y) * D2,
                   S.FONT_SMALL, col, alpha=220)
 
 
@@ -143,14 +168,14 @@ def draw_hud(canvas, font, game, level, t):
 # ---------------------------------------------------------------------------
 def _menu_panel(canvas, font, title, cx, cy):
     _glow_text(font, canvas, title, cx, cy, S.FONT_TITLE, S.WHITE)
-    pygame.draw.line(canvas, S.CYAN, (cx - 160, cy + 42), (cx + 160, cy + 42), 2)
+    _line(canvas, S.CYAN, cx - 160, cy + 42, cx + 160, cy + 42, 2)
 
 
 def draw_title(canvas, font, t, alpha=255):
     _glow_text(font, canvas, "TIMEBOUND", CX, 120, S.FONT_TITLE, S.CYAN)
     font.text(canvas, "a cooperative time-loop puzzle", CX, 180, S.FONT_MED,
               (200, 210, 230), align="center")
-    pygame.draw.line(canvas, S.MAGENTA, (CX - 180, 210), (CX + 180, 210), 2)
+    _line(canvas, S.MAGENTA, CX - 180, 210, CX + 180, 210, 2)
 
     pulse = int(170 + 70 * math.sin(t * 4))
     font.text(canvas, "PRESS  ENTER  TO  START", CX, 240, S.FONT_MED,
@@ -265,15 +290,16 @@ def draw_debug(canvas, font, game, level, fps):
                   16, y, S.FONT_SMALL, S.PLAYER_COLORS[g.player])
         y += 22
     if game.hitboxes:
-        sc = S.UI_SCALE
+        sc = S.UI_W / S.CANVAS_W   # world px -> native UI px
         for p in level.players:
             pygame.draw.rect(canvas, S.PLAYER_COLORS[p.index],
-                             (int(p.x * sc), (S.LEVEL_TOP + p.y) * sc, p.w * sc, p.h * sc), 1)
+                             (int(p.x * sc), int((S.LEVEL_TOP + p.y) * sc), p.w * sc, p.h * sc), 2)
         for g in level.ghosts:
             pygame.draw.rect(canvas, S.PLAYER_COLORS[g.player],
-                             (int(g.x * sc), (S.LEVEL_TOP + g.y) * sc, g.w * sc, g.h * sc), 1)
+                             (int(g.x * sc), int((S.LEVEL_TOP + g.y) * sc), g.w * sc, g.h * sc), 2)
         for obj in level.objects:
             pygame.draw.rect(canvas, obj.color,
-                             (int(obj.x * sc), (S.LEVEL_TOP + obj.y) * sc, obj.w * sc, obj.h * sc), 1)
+                             (int(obj.x * sc), int((S.LEVEL_TOP + obj.y) * sc), obj.w * sc, obj.h * sc), 2)
         for r in level.hazard_rects:
-            pygame.draw.rect(canvas, S.RED, (r.x * sc, (S.LEVEL_TOP + r.y) * sc, r.w * sc, r.h * sc), 1)
+            pygame.draw.rect(canvas, S.RED,
+                             (int(r.x * sc), int((S.LEVEL_TOP + r.y) * sc), r.w * sc, r.h * sc), 2)

@@ -7,13 +7,19 @@ tuned and themed from a single place.
 # ---------------------------------------------------------------------------
 # Display
 # ---------------------------------------------------------------------------
-CANVAS_W = 480        # internal world render resolution
+CANVAS_W = 480        # internal world render resolution (pixel-art layer)
 CANVAS_H = 270
-UI_SCALE = 2          # world is integer-scaled up to the UI canvas
-UI_W = CANVAS_W * UI_SCALE   # 960  (native UI / text resolution)
-UI_H = CANVAS_H * UI_SCALE   # 540
+UI_SCALE = 4          # world is integer-scaled up to the UI canvas (1920x1080)
+UI_W = CANVAS_W * UI_SCALE   # 1920 (native UI / text resolution)
+UI_H = CANVAS_H * UI_SCALE   # 1080
+# The UI is laid out in 960x540 "design pixels" and rendered at UI_W x UI_H.
+UI_DESIGN_W = 960
+UI_DESIGN_H = 540
+UI_K = UI_W / UI_DESIGN_W    # design -> native UI scale factor
 DEFAULT_WIN_W = 1280
 DEFAULT_WIN_H = 720
+WEB_WIN_W = 1920      # backing-store resolution of the browser canvas
+WEB_WIN_H = 1080
 FPS = 60
 FIXED_DT = 1.0 / FPS
 
@@ -94,7 +100,7 @@ LINK_COLORS = (CYAN, MAGENTA, AMBER, GREEN)
 # ---------------------------------------------------------------------------
 # Visual quality toggles
 # ---------------------------------------------------------------------------
-AMBIENT_DARK_ALPHA = 150          # darkness of the ambient overlay (0-255)
+AMBIENT_DARK_ALPHA = 95           # darkness of the ambient overlay (0-255)
 LIGHT_SCALE = 1.0                  # brightness multiplier for additive lights
 
 # ---------------------------------------------------------------------------
