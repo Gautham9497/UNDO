@@ -1,4 +1,4 @@
-"""Procedural audio synthesis for TIMEBOUND.
+"""Procedural audio synthesis for UNDO.
 
 All sound effects are generated at startup with the built-in ``array`` module
 and handed to :class:`pygame.mixer.Sound` as raw 16-bit signed mono buffers.

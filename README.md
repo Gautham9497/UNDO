@@ -1,8 +1,8 @@
-# TIMEBOUND
+# UNDO
 
 A cooperative time-loop puzzle platformer for two players on one keyboard.
 
-> Most games let you undo a mistake. In **TIMEBOUND** you make the mistake on
+> Most games let you undo a mistake. In **UNDO** you make the mistake on
 > purpose, then rewind so your past self can hold the door open.
 
 Two strangers wake up in an abandoned research facility where a time experiment
@@ -84,7 +84,7 @@ immediately without requiring a click-to-start for audio.
 pygbag --template index.tmpl .
 
 # build a deployable folder
-pygbag --template index.tmpl --title TIMEBOUND --build .
+pygbag --template index.tmpl --title UNDO --build .
 ```
 
 `pygbag --template index.tmpl --build .` creates a `build/web` folder (the

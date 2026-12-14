@@ -1,6 +1,6 @@
 """The loop + ghost model.
 
-This is the heart of TIMEBOUND.  We never "scrub the world back" — instead we
+This is the heart of UNDO.  We never "scrub the world back" — instead we
 record each player's *positions* and *interact events* during a loop, then turn
 those recordings into ghosts that replay them as extra bodies.
 

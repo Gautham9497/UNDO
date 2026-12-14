@@ -1,4 +1,4 @@
-"""TIMEBOUND — global constants, palette and tuning.
+"""UNDO — global constants, palette and tuning.
 
 Everything that is a magic number elsewhere lives here so the game can be
 tuned and themed from a single place.

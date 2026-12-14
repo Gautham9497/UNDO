@@ -1,4 +1,4 @@
-"""TIMEBOUND — entry point.
+"""UNDO — entry point.
 
 Runs both as a normal desktop game (``python main.py``) and in the browser via
 Pygbag (``pygbag .``).  The async main loop yields with ``await asyncio.sleep(0)``
@@ -17,7 +17,7 @@ from game import settings as S
 async def main():
     pygame.mixer.pre_init(audio.SAMPLE_RATE, -16, 1, 512)
     pygame.init()
-    pygame.display.set_caption("TIMEBOUND")
+    pygame.display.set_caption("UNDO")
     if sys.platform == "emscripten":
         # browser: render natively at 1080p; the page scales the 16:9 canvas
         window = pygame.display.set_mode((S.WEB_WIN_W, S.WEB_WIN_H))

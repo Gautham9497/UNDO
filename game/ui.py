@@ -172,7 +172,8 @@ def _menu_panel(canvas, font, title, cx, cy):
 
 
 def draw_title(canvas, font, t, alpha=255):
-    _glow_text(font, canvas, "TIMEBOUND", CX, 120, S.FONT_TITLE, S.CYAN)
+    # short logo reads best a little larger than the menu titles
+    _glow_text(font, canvas, "UNDO", CX, 118, int(S.FONT_TITLE * 1.4), S.CYAN)
     font.text(canvas, "a cooperative time-loop puzzle", CX, 180, S.FONT_MED,
               (200, 210, 230), align="center")
     _line(canvas, S.MAGENTA, CX - 180, 210, CX + 180, 210, 2)
@@ -251,7 +252,7 @@ def draw_credits(canvas, font, t, scroll):
     cx = CX
     y = H - scroll
     lines = [
-        ("TIMEBOUND", S.FONT_BIG, S.CYAN),
+        ("UNDO", S.FONT_BIG, S.CYAN),
         ("", S.FONT_SMALL, S.WHITE),
         ("The time machine shuts down.", S.FONT_MED, (200, 210, 230)),
         ("Light floods the ruined lab.", S.FONT_MED, (200, 210, 230)),
