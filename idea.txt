@@ -1,0 +1,212 @@
+You are a senior game developer. Build a complete, polished, playable game called
+"TIMEBOUND" in Python using Pygame CE, packaged to run in the browser with Pygbag.
+This is a game jam entry with the theme "Undo Something", so quality, feel and
+a clear core mechanic matter more than feature count.
+
+=====================================================================
+1. CONCEPT
+=====================================================================
+A 2D cooperative puzzle platformer for two players on one keyboard.
+Two strangers wake up in an abandoned research facility where a time experiment
+went wrong. Time is unstable. They can rewind it, and every rewind turns their
+previous run into a GHOST ECHO that replays their past movements and interactions.
+Players must use ghosts as extra bodies to hold switches, open doors and
+unlock paths. Core pitch: "Most games let you undo a mistake. In TIMEBOUND,
+you make the mistake on purpose, then undo it so your past self can hold the door open."
+
+=====================================================================
+2. HARD TECHNICAL CONSTRAINTS (Pygbag / web)
+=====================================================================
+- Python 3.10+, pygame-ce only. NO numpy, NO threads, NO external libraries.
+- Entry file must be main.py, with an async main loop:
+      async def main(): ... await asyncio.sleep(0) every frame
+      asyncio.run(main())
+- Fixed-timestep simulation at 60 updates/sec (accumulator pattern), render every frame.
+- Internal low-res canvas of 480x270, integer-scaled up to the window with
+  pygame.transform.scale (nearest neighbour). Window default 1280x720, resizable,
+  letterboxed, F11 toggles fullscreen.
+- ALL art is generated procedurally in code at startup (pixel-art style, drawn with
+  pygame.draw and small helper functions) and cached on Surfaces. No image files needed.
+- Audio: generate sound effects procedurally at startup using the built-in `array`
+  module and pygame.mixer.Sound(buffer=...). Wrap all audio in try/except so the
+  game still runs if the mixer fails. If you add file audio, use .ogg only.
+- Keep per-frame allocations low (pre-render, reuse Surfaces) so it holds 60 FPS in the browser.
+- Project layout:
+      main.py, game/ (settings.py, input.py, recorder.py, entities.py,
+      level.py, levels_data.py, render.py, fx.py, audio.py, ui.py, states.py)
+  plus a README.md with run + Pygbag build + GitHub Pages deploy instructions.
+
+=====================================================================
+3. CONTROLS
+=====================================================================
+- Player 1: A/D move, W jump, S interact-hold optional, Space = interact
+- Player 2: Left/Right move, Up jump, Right Ctrl or Enter = interact
+  (Space belongs to Player 1; note this in the on-screen help)
+- R: rewind (either player can trigger it)
+- Esc: pause menu, Enter/Space on menus
+- Platformer feel is critical: coyote time (~6 frames), jump buffering (~6 frames),
+  variable jump height, acceleration/friction, max fall speed, one-way platforms
+  optional. Players can stand on each other's heads and on ghosts.
+
+=====================================================================
+4. CORE MECHANIC: LOOPS, REWIND, GHOSTS (implement exactly this model)
+=====================================================================
+Use the "loop + ghost" model, NOT a world scrub-back model.
+
+- A LOOP starts when a level starts or after a rewind. At loop start, take a full
+  snapshot of the world (object states, positions, timers).
+- During a loop, a Recorder stores one frame of data per sim tick for each player:
+  position (x, y), facing, animation state, and interact events (tick + object id).
+  Record POSITIONS plus INTERACT EVENTS, not raw inputs, so ghosts can never desync.
+- Max loop length is 15 seconds. Show a loop timer bar. When it runs out, the loop
+  auto-rewinds (this costs no energy).
+- Pressing R:
+    1. Play a ~0.6 second visual rewind: the recording scrubs backward quickly
+       (players and moving objects visibly run in reverse), with the rewind FX in section 8.
+    2. Reset the world to the loop-start snapshot.
+    3. Convert both players' recordings from the loop that just ended into two ghosts
+       that replay from tick 0, including their interact events (pressing plates,
+       holding levers, etc.).
+    4. Players respawn at the level spawn points.
+    5. Spend 1 TIME ENERGY.
+- TIME ENERGY: 4 charges per level (shown as glowing hourglass or battery cells in the HUD).
+  Rewinding with 0 energy is disabled (buzz sound + shake of the HUD). Energy refills
+  at checkpoints (clocks the players touch together).
+- GHOST CAP: maximum 4 active ghosts (2 per player). When a new rewind would exceed the
+  cap, the oldest ghost fades out. Show ghost count in the HUD.
+- Ghosts are non-lethal, tinted (P1 ghosts cyan, P2 ghosts magenta), semi-transparent,
+  and leave a short fading afterimage trail. They are solid enough to stand on and
+  they trigger pressure plates. When a ghost finishes its recording it freezes in place,
+  slowly flickers, and keeps holding whatever plate it stands on until the next loop.
+- Objects whose state affects puzzles (doors, platforms, plates, levers, boxes) are
+  restored from the snapshot at loop start. Ghosts replay interact events so
+  levers/buttons are toggled at the same ticks as before.
+- Hard rule: the simulation must be deterministic given the recording. Moving platforms
+  run on a tick-based path function, not on real time.
+
+=====================================================================
+5. INTERACTIVE OBJECTS
+=====================================================================
+- Pressure plate: active while any player or ghost stands on it.
+- Door: open while its linked plates/levers/conditions are satisfied. Variants:
+  held-open (plate), latched (lever toggle), timed (stays open N seconds after trigger).
+- Lever / button: Space/Ctrl interact toggles it.
+- Moving platform: loops along a tick-based path; can be gated by a switch.
+- Pushable crate: optional; part of snapshot/rewind state if included.
+- Laser barrier / force field: blocks until a switch is active.
+- Checkpoint clock: both players (or ghost + player) touch it to refill energy.
+- Exit portal: opens only when both players (alive, not ghosts) stand in it.
+- Hazards: acid pools or sparking floors that send a player back to the loop start
+  position without spending energy.
+- Color-code link lines: each switch and its target share a color, with a faint
+  glowing wire connecting them so puzzles are readable.
+
+=====================================================================
+6. LEVELS (tile-based, 16x16 px tiles, defined as ASCII maps in levels_data.py)
+=====================================================================
+Design each level so it is only solvable with ghosts. Include a legend for ASCII tiles.
+Provide a "level solved" check and a hint text on the HUD for each level.
+
+- Level 1 "The Beginning" (Easy): movement, jump, a lever, a plain door, one rewind
+  tutorial: one player holds a plate, the other walks through, rewind teaches ghosts.
+  Show tutorial prompts as in-world text.
+- Level 2 "Broken Time" (Medium): two plates far apart that must be held at the same
+  time to open a door. A ghost holds one, a player holds the other. Add one timed door.
+- Level 3 "Paradox" (Hard, FINALE): combine two ghosts, a moving platform that only
+  runs while a plate is held, and a timed door. The exit portal needs both players.
+  Finish with a short ending scene: the time machine shuts down, light floods the screen,
+  the credits roll with "Thanks for playing".
+- Add a title screen, level select (unlocked sequentially), pause menu, and a win screen
+  that shows total time and rewinds used.
+- Make every level feel finishable in 1-4 minutes. No dead ends: allow a "restart level"
+  key (T) that doesn't cost energy.
+
+=====================================================================
+7. VISUAL STYLE (this is a priority: it must look great)
+=====================================================================
+Art direction: moody sci-fi lab, cyberpunk-meets-retro pixel art, strong silhouettes,
+limited palette per level with glowing accents. Cohesive, not noisy.
+
+Palette: deep navy/indigo backgrounds (#0b1020, #141a33, #1f2a4d), steel grays for
+walls, cyan (#4de1ff) for Player 1 and its ghosts, magenta/pink (#ff5cc8) for
+Player 2 and its ghosts, amber (#ffb347) for interactables, green (#6dff9a)
+for "active/open", red (#ff4d5e) for hazards. Define this in settings.py.
+
+Procedural pixel-art assets to draw at startup (all cached):
+- Tiles: metal floor panels with rivets and highlight/shadow edges, hazard stripes,
+  vent grates, glass windows, cracked variants, pipes and cables, auto-tiled edges
+  (check neighbours so walls get proper borders and corners).
+- Characters: 16x24 px engineer-style sprites drawn in code with a visor, backpack
+  and colored suit stripe (cyan vs magenta). Animations: idle (breathing), run (4-6
+  frames), jump, fall, land squash, interact. Use simple squash and stretch.
+- Ghosts: same sprite as the player, recolored, with scanline dither, flicker, and
+  a fading afterimage trail of the last ~8 positions.
+- Objects: doors with animated shutter segments and glowing edge lights, pressure
+  plates that depress and glow, levers with a moving handle, moving platforms with
+  thruster glows, laser barriers with animated beam, checkpoint clocks with ticking hands.
+- Background: 3-layer PARALLAX (distant lab silhouettes and windows, mid pipes and
+  machinery, foreground dust), animated warning lights, slowly rotating gears,
+  floating dust particles, flickering monitors with tiny scrolling "data" text.
+- Lighting: pre-rendered soft radial light sprites blended with BLEND_RGB_ADD around
+  players, ghosts, active switches, doors and lamps. Add a dark ambient overlay
+  (BLEND_RGB_MULT) so lights actually reveal the scene. Cache the light sprites.
+- Particles: jump dust, landing puffs, sparks from broken panels, door steam, glowing
+  motes when a switch activates, ghost-spawn burst. Use a pooled particle system.
+- Screen shake on landings, door slams and hazards (small, tasteful).
+- UI: clean pixel font drawn from a procedural 5x7 bitmap font (or pygame's default
+  font scaled crisply), HUD with energy cells, ghost slots, loop timer bar, level
+  name. Smooth fade/slide transitions between screens.
+- Post-processing (cheap, on the 480x270 canvas before scaling): subtle vignette
+  (pre-rendered), faint scanline overlay (pre-rendered), optional soft bloom
+  by drawing a downscaled brighter copy additively. All toggleable with F1 for performance.
+
+=====================================================================
+8. REWIND EFFECTS (the signature moment, make it feel amazing)
+=====================================================================
+During the 0.6s rewind:
+- Whole scene desaturates and tints blue-cyan; horizontal glitch slices offset
+  random strips of the canvas; RGB channel split (draw R, G and B-shifted copies using
+  BLEND_RGB_ADD with channel masks); scanlines intensify; a clock-hand sweep spins
+  backward in the center; screen edges pulse.
+- Rewind whoosh sound (descending-then-ascending sweep), tick-tock, and a low thump on reset.
+- On the instant of reset, spawn ghost-birth particle bursts at each ghost's start position,
+  and a white flash fading over ~0.2s.
+- Ambient state: a quiet low hum plus faint ticks that speed up as the loop timer runs low.
+
+=====================================================================
+9. AUDIO (procedural)
+=====================================================================
+Generate with sine/square/noise and simple envelopes: jump, land, footstep, plate click,
+door open/close, lever, hazard zap, energy empty buzz, checkpoint chime, level complete
+jingle, UI blips, rewind sweep, ambient hum loop. Master volume and a mute toggle (M).
+
+=====================================================================
+10. CODE QUALITY
+=====================================================================
+- Clear separation: simulation (deterministic, no rendering calls) vs rendering.
+- Constants in settings.py; no magic numbers scattered around.
+- Docstrings on the recorder, snapshot and ghost classes explaining the loop model.
+- A debug overlay (F3) showing FPS, tick, loop timer, ghost list and each ghost's
+  playback index, plus hitboxes (F4). This helps with screenshot-based troubleshooting.
+- Guard against crashes: bad level data, mixer failure, window resize.
+
+=====================================================================
+11. DELIVERABLES AND ACCEPTANCE CRITERIA
+=====================================================================
+Deliver all files in full (no placeholders, no "TODO", no ellipses), plus README with:
+  1. `pip install pygame-ce pygbag`
+  2. `python main.py` to test locally
+  3. `pygbag --build .` (or `pygbag .` for the local web test) and how to publish the
+     build/web folder to GitHub Pages
+The game is done only when:
+  - It launches to the title screen and all 3 levels are completable with the intended
+    ghost solutions (describe each intended solution in a comment above the level data).
+  - Rewind -> ghost replay reproduces plate presses and lever toggles exactly.
+  - Energy, ghost cap, loop timer and checkpoints all behave as specified.
+  - It runs at a steady 60 FPS locally and plays in the browser through Pygbag.
+  - The visuals include parallax, lighting, particles, the rewind glitch effect and
+    animated characters, with the neon cyan/magenta ghost identity.
+
+Work step by step: first plan the architecture briefly, then write the files, then
+review your own code for bugs (especially the snapshot/restore and ghost replay logic),
+then give a short "how to test each level" list.

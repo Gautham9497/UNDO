@@ -1,0 +1,126 @@
+# TIMEBOUND
+
+A cooperative time-loop puzzle platformer for two players on one keyboard.
+
+> Most games let you undo a mistake. In **TIMEBOUND** you make the mistake on
+> purpose, then rewind so your past self can hold the door open.
+
+Two strangers wake up in an abandoned research facility where a time experiment
+went wrong. Rewind time and your previous run becomes a **ghost echo** — an
+extra body that replays your movements and interactions. Use ghosts to hold
+switches, open doors and unlock paths.
+
+Built with **pygame-ce**, runs locally or in the browser via **Pygbag**. No
+assets, no numpy, no threads: every sprite and sound is generated in code.
+
+---
+
+## Controls
+
+| Player 1          | Action                  |
+| ----------------- | ----------------------- |
+| `A` / `D`         | move                    |
+| `W`               | jump                    |
+| `Space` or `S`    | interact                |
+
+| Player 2          | Action                  |
+| ----------------- | ----------------------- |
+| `←` / `→`         | move                    |
+| `↑`               | jump                    |
+| `Right Ctrl`/`Enter` | interact             |
+
+| Global            | Action                  |
+| ----------------- | ----------------------- |
+| `R`               | rewind (either player)  |
+| `T`               | restart level (no cost) |
+| `Esc`             | pause / back            |
+| `Enter`/`Space`   | confirm on menus        |
+| `M`               | mute                    |
+| `F11`             | toggle fullscreen       |
+| `F1`              | toggle post effects     |
+| `F3`              | debug overlay           |
+| `F4`              | hitboxes                |
+
+*(Space belongs to Player 1.)*
+
+---
+
+## The core mechanic
+
+1. A **loop** starts when a level begins or after a rewind. The world state is
+   snapshotted and every player position + interact event is recorded.
+2. Press **R** to rewind: the world resets to the snapshot and your recordings
+   become **ghosts** that replay from tick 0.
+3. Ghosts are solid enough to stand on and they trigger pressure plates; they
+   also re-toggle levers at the exact ticks you did.
+4. Each rewind costs **1 time-energy** (4 per level). Refill at **checkpoints**
+   (both players touch a clock). Max 4 ghosts (2 per player); the oldest fades
+   when you exceed the cap. The loop auto-rewinds (free) after 30 seconds.
+
+---
+
+## Run it
+
+```bash
+# 1. install
+pip install pygame-ce pygbag
+
+# 2. play locally
+python main.py
+```
+
+## Build for the web (Pygbag)
+
+```bash
+# local web test (serves at http://localhost:8000)
+pygbag .
+
+# build a deployable folder
+pygbag --build .
+```
+
+`pygbag --build .` creates a `build/web` folder. To publish to **GitHub Pages**:
+
+1. Push your repository to GitHub.
+2. In the repo: **Settings → Pages → Source → Deploy from a branch**, pick the
+   `main` branch and the `/build/web` folder (or use a GitHub Action that runs
+   `pygbag --build .` and uploads `build/web`).
+3. Open `https://<user>.github.io/<repo>/` and the game starts on the title
+   screen.
+
+> Note: the first browser click may be needed before audio plays (browser
+> autoplay policy). The game fully works with audio muted.
+
+---
+
+## Project layout
+
+```
+main.py                  async entry point (pygbag-compatible)
+game/
+  settings.py            all constants + palette
+  input.py               keyboard bindings + edge detection
+  recorder.py            Recorder / Snapshot / Ghost (the loop model)
+  entities.py            Player + puzzle objects (plate, door, lever, ...)
+  level.py               tiles, collision, simulation loop, rewind lifecycle
+  levels_data.py         ASCII level maps + object config
+  render.py              procedural art generation + scene renderer
+  fx.py                  particles, shake, flash, rewind glitch
+  audio.py               procedural sound synthesis
+  ui.py                  font, HUD, menus, debug overlay
+  states.py              state machine + window scaling
+```
+
+---
+
+## Level solutions (intended)
+
+- **Level 1 — The Beginning**: toggle the lever to open the latched door, have
+  one player hold the pressure plate, then rewind so the echo keeps holding it
+  while both players reach the exit.
+- **Level 2 — Broken Time**: run through the timed door, hold both plates at
+  once (one on each side of the acid gap), then rewind so both ghosts hold the
+  plates and both players walk through.
+- **Level 3 — Paradox**: hold the plate to power the moving platform, ride it
+  across, step on the second plate to open the timed door, then rewind so your
+  echoes run the whole circuit while both players ride across to the exit.
